@@ -1,0 +1,833 @@
+//
+// import 'dart:async';
+// import 'package:flutter/material.dart';
+// import 'package:flutter/foundation.dart';
+// import 'package:playniya_app/gamings/gaming/ludo/player_cards.dart';
+// import '../data/service/web_socket_service.dart';
+// import 'ludo_screen.dart';
+//
+// class LudoHomeScreen extends StatefulWidget {
+//   final String matchOptionId;
+//   final num bettingAmount;
+//   final num winningAmount;
+//   final int numberOfPlayers;
+//   final String userName;
+//   final String userUniqueId;
+//   final WebSocketService webSocketService;
+//   final List<Map<String, dynamic>> players;
+//   final Map<String, dynamic>? gameData;
+//
+//   const LudoHomeScreen({
+//     super.key,
+//     required this.matchOptionId,
+//     required this.bettingAmount,
+//     required this.winningAmount,
+//     required this.numberOfPlayers,
+//     required this.userName,
+//     required this.userUniqueId,
+//     required this.webSocketService,
+//     required this.players,
+//     this.gameData,
+//   });
+//
+//   @override
+//   State<LudoHomeScreen> createState() => _LudoHomeScreenState();
+// }
+//
+// class _LudoHomeScreenState extends State<LudoHomeScreen> {
+//   late List<Map<String, dynamic>> _playerSlots;
+//   StreamSubscription? _webSocketSubscription;
+//   String? _currentPlayerId;
+//   Map<String, dynamic>? _gameState;
+//
+//   @override
+//   void initState() {
+//     super.initState();
+//     _initializeEmptySlots();
+//
+//     if (widget.gameData != null) {
+//       _updateStateFromData(widget.gameData!);
+//     } else {
+//       _setupPlayerLayout(widget.players);
+//     }
+//
+//     _listenToGameUpdates();
+//   }
+//
+//   @override
+//   void dispose() {
+//     _webSocketSubscription?.cancel();
+//     super.dispose();
+//   }
+//
+//   void _initializeEmptySlots() {
+//     _playerSlots = List.generate(
+//       4,
+//           (index) => {
+//         'name': 'Empty Slot',
+//         'image': '',
+//         'isCurrentUser': false,
+//         'isEmpty': true,
+//         'isCurrentTurn': false,
+//         'uniqueId': '',
+//         'color': '',
+//       },
+//     );
+//   }
+//
+//   void _listenToGameUpdates() {
+//     _webSocketSubscription = widget.webSocketService.messages.listen((message) {
+//       if (kDebugMode) {
+//         print("🎲 [LudoHomeScreen Received]: $message");
+//       }
+//       if (message is Map<String, dynamic> && message['type'] == 'state_update') {
+//         final data = message['data'];
+//         if (data != null) {
+//           _updateStateFromData(data);
+//         }
+//       }
+//     });
+//   }
+//
+//   void _updateStateFromData(Map<String, dynamic> data) {
+//     if (!mounted) return;
+//
+//     _gameState = data;
+//     _currentPlayerId = data['currentPlayer'];
+//
+//     if (data['players'] is Map<String, dynamic>) {
+//       final playersMap = data['players'] as Map<String, dynamic>;
+//       final newPlayers = <Map<String, dynamic>>[];
+//       playersMap.forEach((playerId, playerData) {
+//         if (playerData is Map<String, dynamic>) {
+//           newPlayers.add({
+//             'id': playerId,
+//             'name': playerData['name'] ?? 'Player',
+//             'image': _getPlayerImage(playerData['color'] ?? 'null.com'),
+//             'color': playerData['color'] ?? '',
+//           });
+//         }
+//       });
+//       setState(() {
+//         _setupPlayerLayout(newPlayers);
+//       });
+//     }
+//   }
+//
+//
+//   void _setupPlayerLayout(List<Map<String, dynamic>> currentPlayers) {
+//     if (kDebugMode) {
+//       print("--- Updating Ludo Layout ---");
+//     }
+//     _initializeEmptySlots();
+//
+//     int currentUserIndex = currentPlayers.indexWhere((p) => p['id'] == widget.userUniqueId);
+//
+//     if (currentUserIndex == -1) {
+//       if (kDebugMode) print("Warning: Current user not in list.");
+//       for (int i = 0; i < currentPlayers.length; i++) {
+//         if(i < 4) _assignPlayerToSlot(i, currentPlayers[i]);
+//       }
+//       return;
+//     }
+//
+//
+//
+//     final Map<String, dynamic> currentUser = currentPlayers[currentUserIndex];
+//
+//
+//     List<Map<String, dynamic>> otherPlayers =
+//     currentPlayers.where((p) => p['id'] != widget.userUniqueId).toList();
+//     otherPlayers.sort((a, b) => (a['id'] as String).compareTo(b['id'] as String));
+//
+//
+//     final List<Map<String, dynamic>> sortedPlayers = [currentUser, ...otherPlayers];
+//
+//
+//
+//     if (widget.numberOfPlayers == 2) {
+//       if (sortedPlayers.isNotEmpty) _assignPlayerToSlot(2, sortedPlayers[0]);
+//       if (sortedPlayers.length > 1) _assignPlayerToSlot(1, sortedPlayers[1]);
+//     } else {
+//       if (sortedPlayers.isNotEmpty) _assignPlayerToSlot(2, sortedPlayers[0]);
+//       if (sortedPlayers.length > 1) _assignPlayerToSlot(0, sortedPlayers[1]);
+//       if (sortedPlayers.length > 2) _assignPlayerToSlot(1, sortedPlayers[2]);
+//       if (sortedPlayers.length > 3) _assignPlayerToSlot(3, sortedPlayers[3]);
+//     }
+//   }
+//
+//   void _assignPlayerToSlot(int slotIndex, Map<String, dynamic> playerData) {
+//     if (slotIndex < 0 || slotIndex >= 4) return;
+//     final playerId = playerData['id'] ?? '';
+//     _playerSlots[slotIndex] = {
+//       'name': playerData['name'] ?? 'Player',
+//       'image': playerData['image'] ?? 'assets/match_macking/j.png',
+//       'isCurrentUser': playerId == widget.userUniqueId,
+//       'isEmpty': false,
+//       'isCurrentTurn': playerId == _currentPlayerId,
+//       'uniqueId': playerId,
+//       'color': playerData['color'] ?? '',
+//     };
+//   }
+//
+//   // Helper functions
+//   String _getPlayerImage(String? color) {
+//     switch (color) {
+//       case 'red': return 'assets/match_macking/j.png';
+//       case 'blue': return 'assets/match_macking/k.png';
+//       case 'green': return 'assets/match_macking/l.png';
+//       case 'yellow': return 'assets/match_macking/j.png';
+//       default: return 'assets/match_macking/j.png';
+//     }
+//   }
+//
+//   String _getPlayerNameById(String playerId) {
+//     final slot = _playerSlots.firstWhere(
+//           (s) => s['uniqueId'] == playerId,
+//       orElse: () => {'name': '...'},
+//     );
+//     return slot['name'] as String;
+//   }
+//
+//   Color _getFlutterColor(String? colorString) {
+//     switch (colorString?.toLowerCase()) {
+//       case 'red': return const Color(0xFFD32F2F);
+//       case 'blue': return const Color(0xFF1976D2);
+//       case 'green': return const Color(0xFF388E3C);
+//       case 'yellow': return const Color(0xFFFBC02D);
+//       default: return Colors.grey[700]!;
+//     }
+//   }
+//
+//   @override
+//   Widget build(BuildContext context) {
+//     return Scaffold(
+//       body: Stack(
+//         children: [
+//           Positioned.fill(
+//             child: Image.asset('assets/animation/BG.png', fit: BoxFit.cover),
+//           ),
+//           Center(child: FullLudoBoard()),
+//           SafeArea(
+//             child: Stack(
+//               children: [
+//                 Positioned(
+//                   top: 16,
+//                   right: 16,
+//                   child: Row(
+//                     children: const [
+//                       Icon(Icons.settings, size: 26, color: Colors.white),
+//                       SizedBox(width: 12),
+//                       Icon(Icons.volume_off, size: 26, color: Colors.white),
+//                     ],
+//                   ),
+//                 ),
+//                 if (_currentPlayerId != null && _getPlayerNameById(_currentPlayerId!) != '...')
+//                   Positioned(
+//                     top: 16,
+//                     left: 16,
+//                     child: Container(
+//                       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+//                       decoration: BoxDecoration(
+//                         color: Colors.black.withOpacity(0.5),
+//                         borderRadius: BorderRadius.circular(8),
+//                       ),
+//                       child: Text(
+//                         'Turn: ${_getPlayerNameById(_currentPlayerId!)}',
+//                         style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+//                       ),
+//                     ),
+//                   ),
+//                 ...List.generate(4, (index) {
+//                   final slotData = _playerSlots[index];
+//                   final positions = [
+//                     {'top': 60.0, 'left': 20.0},
+//                     {'top': 60.0, 'right': 20.0},
+//                     {'bottom': 20.0, 'left': 20.0},
+//                     {'bottom': 20.0, 'right': 20.0},
+//                   ];
+//                   return Positioned(
+//                     top: positions[index]['top'],
+//                     left: positions[index]['left'],
+//                     bottom: positions[index]['bottom'],
+//                     right: positions[index]['right'],
+//                     child: PlayerCardWidget(
+//                       playerName: slotData['name'] as String,
+//                       playerImage: slotData['image'] as String,
+//                       isCurrentUser: slotData['isCurrentUser'] as bool,
+//                       isEmpty: slotData['isEmpty'] as bool,
+//                       isCurrentTurn: slotData['isCurrentTurn'] as bool,
+//                       playerColor: _getFlutterColor(slotData['color'] as String?),
+//                     ),
+//                   );
+//                 }),
+//               ],
+//             ),
+//           ),
+//         ],
+//       ),
+//     );
+//   }
+// }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+//
+// import 'dart:async';
+// import 'package:flutter/material.dart';
+// import 'package:flutter/foundation.dart';
+// import 'package:playniya_app/gamings/gaming/ludo/player_cards.dart';
+// import '../data/service/web_socket_service.dart';
+// import 'ludo_screen.dart';
+// import 'ludo_mach_macking/two_players.dart';
+//
+// class LudoHomeScreen extends StatefulWidget {
+//   final String matchOptionId;
+//   final num bettingAmount;
+//   final num winningAmount;
+//   final int numberOfPlayers;
+//   final String userName;
+//   final String userUniqueId;
+//   final WebSocketService webSocketService;
+//   final List<Map<String, dynamic>> players;
+//   final Map<String, dynamic>? gameData;
+//
+//   const LudoHomeScreen({
+//     super.key,
+//     required this.matchOptionId,
+//     required this.bettingAmount,
+//     required this.winningAmount,
+//     required this.numberOfPlayers,
+//     required this.userName,
+//     required this.userUniqueId,
+//     required this.webSocketService,
+//     required this.players,
+//     this.gameData,
+//   });
+//
+//   @override
+//   State<LudoHomeScreen> createState() => _LudoHomeScreenState();
+// }
+//
+// class _LudoHomeScreenState extends State<LudoHomeScreen> {
+//   late List<Map<String, dynamic>> _playerSlots;
+//   StreamSubscription? _webSocketSubscription;
+//   String? _currentPlayerId,currentGameStatus,currentActivePlayer,myPlayerId;
+//   Map<String, dynamic>? _gameState;
+//
+//   @override
+//   void initState() {
+//     super.initState();
+//     _initializeEmptySlots();
+//
+//     // First setup initial player layout
+//     _setupPlayerLayout(widget.players);
+//
+//     // Then check if gameData exists and update immediately
+//     if (widget.gameData != null) {
+//       _updateStateFromData(widget.gameData!);
+//     }
+//     _requestCurrentGameState();
+//     // Start listening to WebSocket updates
+//     _listenToGameUpdates();
+//
+//     // Request current game state immediately after initialization
+//
+//   }
+//
+//   @override
+//   void dispose() {
+//     _webSocketSubscription?.cancel();
+//     super.dispose();
+//   }
+//
+//   void _initializeEmptySlots() {
+//     _playerSlots = List.generate(
+//       4,
+//           (index) => {
+//             'name': 'NA',
+//             'image': 'null',
+//             'uniqueId': 'null',
+//             'color': 'null',
+//             'score': 0,
+//             'isBlocked':false,
+//             'startIndex':0,
+//             'player_active': false,
+//             'lives': 0,
+//             'pawns': [],
+//
+//             'isCurrentUser': false,
+//             'isEmpty': true,
+//             'isCurrentTurn': false,
+//       },
+//     );
+//
+//
+//     print(_playerSlots);
+//   }
+//
+//   // Recives State Of Current Game  --> message['data']
+//
+//   void _updateBoardDataStatus(data){
+//
+//     print("Game Updated Status Recived");
+//
+//     print(data);
+//
+//     currentGameStatus = data['gameStatus'];
+//     currentActivePlayer = data['currentPlayer'];
+//
+//     print(currentGameStatus);
+//     print(currentActivePlayer);
+//
+//     print('Updated Board Data');
+//
+//   }
+//
+//   // Request current game state immediately when screen loads
+//   void _requestCurrentGameState() {
+//     try {
+//       widget.webSocketService.sendMessage({
+//         'type': 'match_status'
+//       });
+//
+//       if (kDebugMode) {
+//         print("🎲 [Requested current game state]");
+//       }
+//     } catch (e) {
+//       if (kDebugMode) {
+//         print("🎲 [Error requesting game state]: $e");
+//       }
+//     }
+//   }
+//
+//   void _listenToGameUpdates() {
+//     _webSocketSubscription = widget.webSocketService.messages.listen((message) {
+//       if (kDebugMode) {
+//         print("🎲 [LudoHomeScreen Received]: $message");
+//       }
+//
+//       if (message is Map<String, dynamic>) {
+//         // Handle different message types
+//         print(message['type']);
+//         switch (message['type']) {
+//
+//           case 'countdown':
+//             // Handle server-sent countdown
+//             _handleServerCountdown(message['data']);
+//             break;
+//
+//           case 'current_status':
+//             //Reciving current status and passing to update board
+//             _updateBoardDataStatus(message['data']);
+//
+//           case 'state_update':
+//             _updateBoardDataStatus(message['data']);
+//
+//           case 'state':
+//             _updateBoardDataStatus(message['data']);
+//
+//           case 'game_status':
+//             // print("Game Status Message: $message['data']['status']");
+//             if (message['data']['status'] == 'in-progress'){
+//               setState(() {
+//                 isServerCountdownActive = false;
+//               });
+//             }
+//           case 'current_state':
+//             final data = message['data'];
+//             if (data != null) {
+//               _updateStateFromData(data);
+//             }
+//             break;
+//           case 'turn_change':
+//             _handleTurnChange(message['data']);
+//             break;
+//           case 'player_joined':
+//             _handlePlayerJoined(message['data']);
+//             break;
+//
+//         }
+//       }
+//     });
+//   }
+//
+//   String statusMessage = 'WAITING FOR YOUR OPPONENT';
+//   bool isServerCountdownActive = true;
+//   int countdownSeconds = 3;
+//
+//   void _handleServerCountdown(dynamic data) {
+//     if (data == null || !isServerCountdownActive) return;
+//
+//     final int count = data['count'] ?? 0;
+//
+//     if (mounted) {
+//       setState(() {
+//         countdownSeconds = count;
+//         if (count > 0) {
+//           statusMessage = 'Game starting in $count...';
+//           debugPrint("⏰ [SERVER COUNTDOWN]: $count");
+//         } else {
+//           statusMessage = 'Starting game now!';
+//           isServerCountdownActive = false;
+//         }
+//       });
+//     }
+//
+//     if (count == 0) {
+//       Future.delayed(const Duration(milliseconds: 500), () {
+//
+//       });
+//     }
+//   }
+//
+//   void _handleTurnChange(Map<String, dynamic>? data) {
+//     if (data != null && mounted) {
+//       setState(() {
+//         _currentPlayerId = data['currentPlayer'];
+//         _updatePlayerTurns();
+//       });
+//     }
+//   }
+//
+//   void _handlePlayerJoined(Map<String, dynamic>? data) {
+//     if (data != null && mounted) {
+//       // Update player list when new player joins
+//       _updateStateFromData(data);
+//     }
+//   }
+//
+//   void _updatePlayerTurns() {
+//     // Update turn indicators for all player slots
+//     for (int i = 0; i < _playerSlots.length; i++) {
+//       _playerSlots[i]['isCurrentTurn'] =
+//           _playerSlots[i]['uniqueId'] == _currentPlayerId;
+//     }
+//   }
+//
+//   void _updateStateFromData(Map<String, dynamic> data) {
+//     if (!mounted) return;
+//
+//     setState(() {
+//       _gameState = data;
+//       _currentPlayerId = data['currentPlayer'];
+//
+//       if (data['players'] is Map<String, dynamic>) {
+//         final playersMap = data['players'] as Map<String, dynamic>;
+//         final newPlayers = <Map<String, dynamic>>[];
+//
+//         playersMap.forEach((playerId, playerData) {
+//           if (playerData is Map<String, dynamic>) {
+//             newPlayers.add({
+//               'id': playerId,
+//               'name': playerData['name'] ?? 'Player',
+//               'image': _getPlayerImage(playerData['color'] ?? 'null.com'),
+//               'color': playerData['color'] ?? '',
+//             });
+//           }
+//         });
+//
+//         _setupPlayerLayout(newPlayers);
+//       } else if (data['players'] is List) {
+//         // If players come as list, convert to required format
+//         final playersList = data['players'] as List;
+//         final convertedPlayers = playersList.map((player) {
+//           if (player is Map<String, dynamic>) {
+//             return {
+//               'id': player['id'] ?? player['uniqueId'] ?? '',
+//               'name': player['name'] ?? 'Player',
+//               'image': _getPlayerImage(player['color'] ?? 'null.com'),
+//               'color': player['color'] ?? '',
+//             };
+//           }
+//           return <String, dynamic>{};
+//         }).where((player) => player.isNotEmpty).toList();
+//
+//         _setupPlayerLayout(convertedPlayers);
+//       }
+//
+//       // Update turn indicators
+//       _updatePlayerTurns();
+//     });
+//
+//     if (kDebugMode) {
+//       print("🎲 [Game state updated] Current player: $_currentPlayerId");
+//       print("🎲 [Player slots]: $_playerSlots");
+//     }
+//   }
+//
+//   void _setupPlayerLayout(List<Map<String, dynamic>> currentPlayers) {
+//     if (kDebugMode) {
+//       print("--- Updating Ludo Layout ---");
+//       print("Players received: $currentPlayers");
+//     }
+//
+//     _initializeEmptySlots();
+//
+//     if (currentPlayers.isEmpty) {
+//       if (kDebugMode) print("No players to setup");
+//       return;
+//     }
+//
+//     int currentUserIndex = currentPlayers.indexWhere((p) => p['id'] == widget.userUniqueId);
+//
+//     if (currentUserIndex == -1) {
+//       if (kDebugMode) print("Warning: Current user not in list.");
+//       // If current user not found, just assign players sequentially
+//       for (int i = 0; i < currentPlayers.length && i < 4; i++) {
+//         _assignPlayerToSlot(i, currentPlayers[i]);
+//       }
+//       return;
+//     }
+//
+//     final Map<String, dynamic> currentUser = currentPlayers[currentUserIndex];
+//
+//     // Get other players and sort them
+//     List<Map<String, dynamic>> otherPlayers =
+//     currentPlayers.where((p) => p['id'] != widget.userUniqueId).toList();
+//     otherPlayers.sort((a, b) => (a['id'] as String).compareTo(b['id'] as String));
+//
+//     final List<Map<String, dynamic>> sortedPlayers = [currentUser, ...otherPlayers];
+//
+//     // Position players based on game rules
+//     if (widget.numberOfPlayers == 1) {
+//       // For 2 players: current user at bottom-left (slot 2), opponent at top-right (slot 1)
+//       if (sortedPlayers.isNotEmpty) _assignPlayerToSlot(2, sortedPlayers[0]); // Current user
+//       if (sortedPlayers.length > 1) _assignPlayerToSlot(1, sortedPlayers[1]); // Opponent
+//     } else {
+//       // For 4 players: distribute in all corners
+//       if (sortedPlayers.isNotEmpty) _assignPlayerToSlot(2, sortedPlayers[0]); // Current user - bottom left
+//       if (sortedPlayers.length > 1) _assignPlayerToSlot(0, sortedPlayers[1]); // Top left
+//       if (sortedPlayers.length > 2) _assignPlayerToSlot(1, sortedPlayers[2]); // Top right
+//       if (sortedPlayers.length > 3) _assignPlayerToSlot(3, sortedPlayers[3]); // Bottom right
+//     }
+//
+//     if (kDebugMode) {
+//       print("Player layout setup complete");
+//       print("Current player ID: $_currentPlayerId");
+//     }
+//   }
+//
+//   void _assignPlayerToSlot(int slotIndex, Map<String, dynamic> playerData) {
+//     if (slotIndex < 0 || slotIndex >= 4) return;
+//
+//     final playerId = playerData['id'] ?? '';
+//     final isCurrentTurn = playerId == _currentPlayerId;
+//
+//     _playerSlots[slotIndex] = {
+//       'name': playerData['name'] ?? 'Player',
+//       'image': playerData['image'] ?? 'assets/match_macking/j.png',
+//       'isCurrentUser': playerId == widget.userUniqueId,
+//       'isEmpty': false,
+//       'isCurrentTurn': isCurrentTurn,
+//       'uniqueId': playerId,
+//       'color': playerData['color'] ?? '',
+//     };
+//
+//     if (kDebugMode) {
+//       print("🎲 Assigned slot $slotIndex: ${_playerSlots[slotIndex]}");
+//     }
+//   }
+//
+//   // Helper functions
+//   String _getPlayerImage(String? color) {
+//     switch (color) {
+//       case 'red': return 'assets/match_macking/j.png';
+//       case 'blue': return 'assets/match_macking/k.png';
+//       case 'green': return 'assets/match_macking/l.png';
+//       case 'yellow': return 'assets/match_macking/j.png';
+//       default: return 'assets/match_macking/j.png';
+//     }
+//   }
+//
+//   String _getPlayerNameById(String playerId) {
+//     final slot = _playerSlots.firstWhere(
+//           (s) => s['uniqueId'] == playerId,
+//       orElse: () => {'name': '...'},
+//     );
+//     return slot['name'] as String;
+//   }
+//
+//   Color _getFlutterColor(String? colorString) {
+//     switch (colorString?.toLowerCase()) {
+//       case 'red': return const Color(0xFFD32F2F);
+//       case 'blue': return const Color(0xFF1976D2);
+//       case 'green': return const Color(0xFF388E3C);
+//       case 'yellow': return const Color(0xFFFBC02D);
+//       default: return Colors.grey[700]!;
+//     }
+//   }
+//
+//   // Check if current user's turn
+//   bool _isCurrentUserTurn() {
+//     return _currentPlayerId == widget.userUniqueId;
+//   }
+//
+//   @override
+//   Widget build(BuildContext context) {
+//     return Scaffold(
+//       body: Stack(
+//         children: [
+//           Positioned.fill(
+//             child: Image.asset('assets/animation/BG.png', fit: BoxFit.cover),
+//           ),
+//           Center(child: FullLudoBoard()),
+//           SafeArea(
+//             child: Stack(
+//               children: [
+//                 // Settings and sound icons
+//                 Positioned(
+//                   top: 16,
+//                   right: 16,
+//                   child: Row(
+//                     children: const [
+//                       Icon(Icons.settings, size: 26, color: Colors.white),
+//                       SizedBox(width: 12),
+//                       Icon(Icons.volume_off, size: 26, color: Colors.white),
+//                     ],
+//                   ),
+//                 ),
+//
+//                 // Turn indicator
+//                 if (_currentPlayerId != null && _getPlayerNameById(_currentPlayerId!) != '...')
+//                   Positioned(
+//                     top: 16,
+//                     left: 16,
+//                     child: Container(
+//                       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+//                       decoration: BoxDecoration(
+//                         color: _isCurrentUserTurn()
+//                             ? Colors.green.withOpacity(0.8)
+//                             : Colors.black.withOpacity(0.5),
+//                         borderRadius: BorderRadius.circular(8),
+//                         border: _isCurrentUserTurn()
+//                             ? Border.all(color: Colors.greenAccent, width: 2)
+//                             : null,
+//                       ),
+//                       child: Text(
+//                         _isCurrentUserTurn()
+//                             ? 'Your Turn!'
+//                             : 'Turn: ${_getPlayerNameById(_currentPlayerId!)}',
+//                         style: TextStyle(
+//                           color: Colors.white,
+//                           fontWeight: FontWeight.bold,
+//                           fontSize: _isCurrentUserTurn() ? 16 : 14,
+//                         ),
+//                       ),
+//                     ),
+//                   ),
+//
+//                 // Player cards positioned at corners
+//                 ...List.generate(4, (index) {
+//                   final slotData = _playerSlots[index];
+//                   final positions = [
+//                     {'top': 60.0, 'left': 20.0},    // Top left
+//                     {'top': 60.0, 'right': 20.0},   // Top right
+//                     {'bottom': 20.0, 'left': 20.0}, // Bottom left (current user)
+//                     {'bottom': 20.0, 'right': 20.0}, // Bottom right
+//                   ];
+//
+//                   return Positioned(
+//                     top: positions[index]['top'],
+//                     left: positions[index]['left'],
+//                     bottom: positions[index]['bottom'],
+//                     right: positions[index]['right'],
+//                     child: PlayerCardWidget(
+//                       playerName: slotData['name'] as String,
+//                       playerImage: slotData['image'] as String,
+//                       isCurrentUser: slotData['isCurrentUser'] as bool,
+//                       isEmpty: slotData['isEmpty'] as bool,
+//                       isCurrentTurn: slotData['isCurrentTurn'] as bool,
+//                       playerColor: _getFlutterColor(slotData['color'] as String?),
+//                     ),
+//                   );
+//                 }),
+//               ],
+//             ),
+//           ),
+//
+//           // Countdown overlay with blur effect
+//           if (isServerCountdownActive && countdownSeconds > 0)
+//             Container(
+//               width: double.infinity,
+//               height: double.infinity,
+//               color: Colors.black.withOpacity(0.7), // Dark overlay for blur effect
+//               child: Center(
+//                 child: Column(
+//                   mainAxisAlignment: MainAxisAlignment.center,
+//                   children: [
+//                     // Large countdown number
+//                     Container(
+//                       padding: const EdgeInsets.all(40),
+//                       decoration: BoxDecoration(
+//                         color: Colors.white.withOpacity(0.1),
+//                         boxShadow: [
+//                           BoxShadow(
+//                             color: Colors.white.withOpacity(0.3),
+//                             blurRadius: 20,
+//                             spreadRadius: 5,
+//                           ),
+//                         ],
+//                       ),
+//                       child: Text(
+//                         countdownSeconds.toString(),
+//                         style: const TextStyle(
+//                           fontSize: 120,
+//                           fontWeight: FontWeight.bold,
+//                           color: Colors.white,
+//                           shadows: [
+//                             Shadow(
+//                               color: Colors.black54,
+//                               offset: Offset(0, 4),
+//                               blurRadius: 8,
+//                             ),
+//                           ],
+//                         ),
+//                       ),
+//                     ),
+//                     const SizedBox(height: 30),
+//                     // Status message
+//                     Text(
+//                       statusMessage,
+//                       style: const TextStyle(
+//                         fontSize: 18,
+//                         color: Colors.black,
+//                         fontWeight: FontWeight.w600,
+//                         letterSpacing: 1.5,
+//                         shadows: [
+//                           Shadow(
+//                             color: Colors.black54,
+//                             offset: Offset(0, 2),
+//                             blurRadius: 10,
+//                           ),
+//                         ],
+//                       ),
+//                     ),
+//                   ],
+//                 ),
+//               ),
+//             ),
+//
+//         ],
+//       ),
+//     );
+//   }
+// }
+
+
